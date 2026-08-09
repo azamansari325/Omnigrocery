@@ -1,0 +1,21 @@
+# Virtual environments & local settings
+env/
+*.env
+
+# Raw datasets and heavy media/uploads
+backend/datasets/
+backend/app/uploads/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Flutter build artifacts & generated files
+app_frontend/.dart_tool/
+app_frontend/.idea/
+app_frontend/build/
+app_frontend/.packages
+app_frontend/.pub-cache/
+app_frontend/.pub/
+app_frontend/ios/Flutter/Generated.xcconfig
+app_frontend/ios/Flutter/flutter_export_environment.sh

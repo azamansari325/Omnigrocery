@@ -1,0 +1,21 @@
+# Core AI and Deep Learning
+torch
+torchvision
+torchaudio
+transformers
+timm
+sentencepiece
+
+# Data Manipulation & Analytics
+pandas
+numpy
+scikit-learn
+
+# Backend API Framework
+fastapi
+uvicorn[standard]
+python-multipart
+
+# Database Connection
+sqlalchemy
+psycopg2-binary
