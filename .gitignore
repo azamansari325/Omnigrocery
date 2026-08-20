@@ -19,3 +19,19 @@ app_frontend/.pub-cache/
 app_frontend/.pub/
 app_frontend/ios/Flutter/Generated.xcconfig
 app_frontend/ios/Flutter/flutter_export_environment.sh
+app_frontend/.vscode/
+app_frontend/*.iml
+app_frontend/android/app/debug
+app_frontend/android/app/profile
+app_frontend/android/app/release
+app_frontend/ios/Flutter/App.framework
+app_frontend/ios/Flutter/Flutter.framework
+app_frontend/ios/Flutter/Flutter.podspec
+
+# System junk files
+.DS_Store
+Thumbs.db
+
+bash.py
+SETUP_INSTRUCTIONS.md
+context/

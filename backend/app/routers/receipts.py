@@ -11,6 +11,8 @@ from .. import models, schemas
 from ..database import get_db
 from ..security import get_current_user
 from ..services.donut_pipeline import parse_receipt_image
+from ..services.shelf_life_predictor import predict_shelf_life_days
+from ..services.catalog_matcher import find_best_catalog_match
 
 router = APIRouter(prefix="/receipts", tags=["Receipts"])
 
@@ -19,7 +21,8 @@ UPLOAD_DIR = os.path.join(
 )
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/jpg"}
+ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/jpg", "image/webp"}
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 
 def _clean_price(raw: str) -> float:
@@ -32,25 +35,21 @@ def _clean_price(raw: str) -> float:
     except ValueError:
         return 0.0
 
-
-def _match_catalog(db: Session, item_name: str):
-    """Simple case-insensitive partial match against product_catalog."""
-    clean = item_name.strip().title()
-    return (
-        db.query(models.ProductCatalog)
-        .filter(models.ProductCatalog.clean_name.ilike(f"%{clean}%"))
-        .first()
-    )
-
-
 @router.post("/upload", response_model=schemas.ReceiptResponse, status_code=status.HTTP_201_CREATED)
 def upload_receipt(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    if file.content_type not in ALLOWED_CONTENT_TYPES:
-        raise HTTPException(status_code=400, detail="Only JPEG/PNG receipt images are supported.")
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    content_type_ok = file.content_type in ALLOWED_CONTENT_TYPES
+    extension_ok = ext in ALLOWED_EXTENSIONS
+
+    if not (content_type_ok or extension_ok):
+        raise HTTPException(
+            status_code=400,
+            detail="Only JPEG, PNG, and WEBP receipt images are supported.",
+        )
 
     # Save the raw upload to disk with a unique filename
     ext = os.path.splitext(file.filename)[1] or ".jpg"
@@ -97,12 +96,14 @@ def upload_receipt(
 
         running_total += price
 
-        catalog_match = _match_catalog(db, raw_name)
-        expiry = (
-            date.today() + timedelta(days=catalog_match.estimated_shelf_life_days)
-            if catalog_match
-            else None
-        )
+        catalog_match = find_best_catalog_match(db, raw_name)
+        expiry = None
+        if catalog_match:
+            predicted_days = predict_shelf_life_days(
+            category=catalog_match.category,
+            storage_status="Pantry",  # default at upload time; user can edit later via PATCH
+            )
+            expiry = date.today() + timedelta(days=predicted_days)
 
         item = models.InventoryItem(
             user_id=current_user.id,
