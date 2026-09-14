@@ -6,6 +6,11 @@ import '../widgets/app_bottom_nav.dart';
 import '../widgets/inventory_item_card.dart';
 import 'receipt_scan_screen.dart';
 import 'coming_soon_screen.dart';
+import '../utils/session_helper.dart';
+import 'item_detail_screen.dart';
+import 'shopping_list_screen.dart';
+import 'budget_screen.dart';
+import 'profile_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -22,6 +27,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<InventoryItem> _filteredItems = [];
   bool _isLoading = true;
   String? _errorMessage;
+  String? _selectedStorageStatus;
+  int? _selectedExpiringWithinDays;
 
   @override
   void initState() {
@@ -37,7 +44,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
 
     try {
-      final data = await _apiService.getInventory();
+      final data = await _apiService.getInventory(
+        storageStatus: _selectedStorageStatus,
+        expiringWithinDays: _selectedExpiringWithinDays,
+      );
       final items = data.map((json) => InventoryItem.fromJson(json)).toList();
 
       // Soonest-expiring first (backend already sorts this way, but keep
@@ -53,6 +63,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _filteredItems = items;
         _isLoading = false;
       });
+    } on AuthException {
+      if (!mounted) return;
+      await handleSessionExpired(context);
     } catch (e) {
       setState(() {
         _errorMessage = e.toString().replaceFirst('ApiException: ', '');
@@ -80,6 +93,150 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double get _totalInventoryValue =>
       _allItems.fold(0.0, (sum, item) => sum + (item.price * item.quantity));
 
+  bool get _hasActiveFilters =>
+      _selectedStorageStatus != null || _selectedExpiringWithinDays != null;
+
+  Future<void> _openFilterSheet() async {
+    String? tempStorage = _selectedStorageStatus;
+    int? tempExpiring = _selectedExpiringWithinDays;
+
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Filter Inventory',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'STORAGE LOCATION',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [null, 'Pantry', 'Fridge', 'Freezer'].map((
+                      option,
+                    ) {
+                      final label = option ?? 'All';
+                      final isSelected = tempStorage == option;
+                      return ChoiceChip(
+                        label: Text(label),
+                        selected: isSelected,
+                        onSelected: (_) =>
+                            setModalState(() => tempStorage = option),
+                        backgroundColor: AppColors.background,
+                        selectedColor: AppColors.primary,
+                        labelStyle: TextStyle(
+                          color: isSelected
+                              ? Colors.white
+                              : AppColors.textSecondary,
+                          fontSize: 12.5,
+                        ),
+                        side: BorderSide.none,
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'EXPIRING WITHIN',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children:
+                        [
+                          {'label': 'Any time', 'value': null},
+                          {'label': '3 days', 'value': 3},
+                          {'label': '7 days', 'value': 7},
+                          {'label': '30 days', 'value': 30},
+                        ].map((option) {
+                          final isSelected = tempExpiring == option['value'];
+                          return ChoiceChip(
+                            label: Text(option['label'] as String),
+                            selected: isSelected,
+                            onSelected: (_) => setModalState(
+                              () => tempExpiring = option['value'] as int?,
+                            ),
+                            backgroundColor: AppColors.background,
+                            selectedColor: AppColors.primary,
+                            labelStyle: TextStyle(
+                              color: isSelected
+                                  ? Colors.white
+                                  : AppColors.textSecondary,
+                              fontSize: 12.5,
+                            ),
+                            side: BorderSide.none,
+                          );
+                        }).toList(),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () {
+                            setModalState(() {
+                              tempStorage = null;
+                              tempExpiring = null;
+                            });
+                          },
+                          child: const Text(
+                            'Reset',
+                            style: TextStyle(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            setState(() {
+                              _selectedStorageStatus = tempStorage;
+                              _selectedExpiringWithinDays = tempExpiring;
+                            });
+                            Navigator.of(context).pop();
+                            _loadInventory();
+                          },
+                          child: const Text('Apply'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -92,7 +249,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            Image.asset('assets/images/logo.png', width: 90, height: 90),
+            Image.asset('assets/images/logo.png', width: 40, height: 40),
             const SizedBox(width: 10),
             const Text('OmniGrocery'),
           ],
@@ -101,15 +258,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           IconButton(
             icon: const Icon(Icons.account_circle_outlined, size: 26),
             onPressed: () {
-              // TODO: navigate to a real Profile screen once it's built
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ComingSoonScreen(
-                    title: 'Profile',
-                    icon: Icons.person_outline,
-                  ),
-                ),
-              );
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
             },
           ),
           const SizedBox(width: 8),
@@ -127,15 +278,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ? _buildErrorState()
             : _buildContent(),
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: () async {
           final uploaded = await Navigator.of(
             context,
           ).push(MaterialPageRoute(builder: (_) => const ReceiptScanScreen()));
           if (uploaded == true) _loadInventory();
         },
-        icon: const Icon(Icons.add),
-        label: const Text('Add New Item'),
+        child: const Icon(Icons.add),
       ),
       bottomNavigationBar: AppBottomNav(
         currentIndex: 0,
@@ -151,26 +301,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
               if (uploaded == true) _loadInventory();
               break;
             case 2:
-              // TODO: replace with real shopping List screen once built
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ComingSoonScreen(
-                    title: 'List',
-                    icon: Icons.shopping_cart_outlined,
-                  ),
-                ),
+                MaterialPageRoute(builder: (_) => const ShoppingListScreen()),
               );
               break;
             case 3:
-              // TODO: replace with real Budget screen once built
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ComingSoonScreen(
-                    title: 'Budget',
-                    icon: Icons.show_chart,
-                  ),
-                ),
-              );
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const BudgetScreen()));
               break;
             case 4:
               // TODO: replace with real Compare screen once built
@@ -193,11 +331,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return ListView(
       children: [
         const SizedBox(height: 100),
-        Icon(Icons.wifi_off, size: 48, color: AppColors.textSecondary),
+        Icon(Icons.no_food_outlined, size: 48, color: AppColors.textSecondary),
         const SizedBox(height: 12),
         Center(
           child: Text(
-            _errorMessage!,
+            'Items not found!',
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppColors.textSecondary),
           ),
@@ -227,7 +365,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (_filteredItems.isEmpty)
           _buildEmptyState()
         else
-          ..._filteredItems.map((item) => InventoryItemCard(item: item)),
+          ..._filteredItems.map(
+            (item) => InventoryItemCard(
+              item: item,
+              onTap: () async {
+                final updated = await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ItemDetailScreen(item: item),
+                  ),
+                );
+                if (updated == true) _loadInventory();
+              },
+            ),
+          ),
       ],
     );
   }
@@ -319,10 +469,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
           child: IconButton(
-            icon: const Icon(Icons.tune, color: AppColors.textSecondary),
-            onPressed: () {
-              // TODO: wire up storage_status / expiring_within_days filter sheet
-            },
+            icon: Icon(
+              Icons.tune,
+              color: _hasActiveFilters
+                  ? AppColors.primary
+                  : AppColors.textSecondary,
+            ),
+            onPressed: _openFilterSheet,
           ),
         ),
       ],

@@ -15,7 +15,8 @@ class User(Base):
     # Relationships
     receipts = relationship("Receipt", back_populates="user", cascade="all, delete-orphan")
     inventory_items = relationship("InventoryItem", back_populates="user", cascade="all, delete-orphan")
-
+    shopping_list_items = relationship("ShoppingListItem", back_populates="user", cascade="all, delete-orphan")
+    budget = relationship("Budget", back_populates="user", uselist=False, cascade="all, delete-orphan")
 
 class Receipt(Base):
     __tablename__ = "receipts"
@@ -67,3 +68,40 @@ class ProductCatalog(Base):
     clean_name = Column(String, nullable=False)       # E.g., "Nestle Milkpak 1L"
     category = Column(String, nullable=False)         # E.g., "Dairy"
     estimated_shelf_life_days = Column(Integer, default=7)
+
+class ShoppingListItem(Base):
+    __tablename__ = "shopping_list_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+
+    item_name = Column(String, nullable=False)
+    quantity = Column(Integer, default=1)
+    notes = Column(String, nullable=True)  # e.g. "get the organic one"
+    is_purchased = Column(Boolean, default=False)
+    is_suggested = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    user = relationship("User", back_populates="shopping_list_items")
+
+class Budget(Base):
+    __tablename__ = "budgets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    monthly_limit = Column(Float, default=0.0)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+    user = relationship("User", back_populates="budget")
+
+class ScrapedPrice(Base):
+    __tablename__ = "scraped_prices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    store_name = Column(String, nullable=False)       # "Pandamart", "Naheed.pk", "Marhaba"
+    product_name = Column(String, nullable=False)
+    price = Column(Float, nullable=False)
+    package_size = Column(String, nullable=True)
+    source_url = Column(String, nullable=True)
+    is_manual = Column(Boolean, default=False)          # True for Marhaba's hand-collected CSV data
+    scraped_at = Column(DateTime, default=datetime.datetime.utcnow)

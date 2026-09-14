@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 from PIL import Image
+from typing import List
 
 from .. import models, schemas
 from ..database import get_db
@@ -124,3 +125,16 @@ def upload_receipt(
     db.commit()
     db.refresh(receipt)
     return receipt
+
+@router.get("", response_model=List[schemas.ReceiptResponse])
+def get_receipts(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    receipts = (
+        db.query(models.Receipt)
+        .filter(models.Receipt.user_id == current_user.id)
+        .order_by(models.Receipt.scanned_at.desc())
+        .all()
+    )
+    return receipts

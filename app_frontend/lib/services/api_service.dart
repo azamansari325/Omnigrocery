@@ -116,6 +116,9 @@ class ApiService {
 
     final response = await http.get(uri, headers: await _authHeaders());
 
+    if (response.statusCode == 401) {
+      throw AuthException(_extractError(response));
+    }
     if (response.statusCode != 200) {
       throw ApiException(_extractError(response));
     }
@@ -132,7 +135,24 @@ class ApiService {
       body: jsonEncode(updates),
     );
 
+    if (response.statusCode == 401) {
+      throw AuthException(_extractError(response));
+    }
     if (response.statusCode != 200) {
+      throw ApiException(_extractError(response));
+    }
+  }
+
+  Future<void> deleteInventoryItem(int itemId) async {
+    final response = await http.delete(
+      Uri.parse('${ApiConfig.baseUrl}/inventory/$itemId'),
+      headers: await _authHeaders(),
+    );
+
+    if (response.statusCode == 401) {
+      throw AuthException(_extractError(response));
+    }
+    if (response.statusCode != 204) {
       throw ApiException(_extractError(response));
     }
   }
@@ -167,6 +187,9 @@ class ApiService {
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
 
+    if (response.statusCode == 401) {
+      throw AuthException(_extractError(response));
+    }
     if (response.statusCode != 201) {
       throw ApiException(_extractError(response));
     }
@@ -183,5 +206,174 @@ class ApiService {
       }
     } catch (_) {}
     return 'Something went wrong (${response.statusCode}). Please try again.';
+  }
+
+  Future<Map<String, dynamic>> getCurrentUser() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/users/me'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode == 401)
+      throw AuthException(_extractError(response));
+    if (response.statusCode != 200) throw ApiException(_extractError(response));
+    return jsonDecode(response.body);
+  }
+
+  Future<List<dynamic>> getReceipts() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/receipts'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode == 401)
+      throw AuthException(_extractError(response));
+    if (response.statusCode != 200) throw ApiException(_extractError(response));
+    return jsonDecode(response.body);
+  }
+
+  // ---------------------------------------------------------------------
+  // SHOPPING LIST
+  // ---------------------------------------------------------------------
+
+  Future<List<dynamic>> getShoppingList({bool? isPurchased}) async {
+    final query = <String, String>{};
+    if (isPurchased != null) query['is_purchased'] = isPurchased.toString();
+
+    final uri = Uri.parse(
+      '${ApiConfig.baseUrl}/shopping-list',
+    ).replace(queryParameters: query.isEmpty ? null : query);
+
+    final response = await http.get(uri, headers: await _authHeaders());
+
+    if (response.statusCode == 401) {
+      throw AuthException(_extractError(response));
+    }
+    if (response.statusCode != 200) {
+      throw ApiException(_extractError(response));
+    }
+    return jsonDecode(response.body);
+  }
+
+  Future<void> addShoppingListItem(
+    String itemName, {
+    int quantity = 1,
+    String? notes,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/shopping-list'),
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'item_name': itemName,
+        'quantity': quantity,
+        'notes': notes,
+      }),
+    );
+
+    if (response.statusCode == 401) {
+      throw AuthException(_extractError(response));
+    }
+    if (response.statusCode != 201) {
+      throw ApiException(_extractError(response));
+    }
+  }
+
+  Future<void> patchShoppingListItem(
+    int itemId,
+    Map<String, dynamic> updates,
+  ) async {
+    final response = await http.patch(
+      Uri.parse('${ApiConfig.baseUrl}/shopping-list/$itemId'),
+      headers: await _authHeaders(),
+      body: jsonEncode(updates),
+    );
+
+    if (response.statusCode == 401) {
+      throw AuthException(_extractError(response));
+    }
+    if (response.statusCode != 200) {
+      throw ApiException(_extractError(response));
+    }
+  }
+
+  Future<void> deleteShoppingListItem(int itemId) async {
+    final response = await http.delete(
+      Uri.parse('${ApiConfig.baseUrl}/shopping-list/$itemId'),
+      headers: await _authHeaders(),
+    );
+
+    if (response.statusCode == 401) {
+      throw AuthException(_extractError(response));
+    }
+    if (response.statusCode != 204) {
+      throw ApiException(_extractError(response));
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // BUDGET
+  // ---------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> getBudget() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/budget'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode == 401)
+      throw AuthException(_extractError(response));
+    if (response.statusCode != 200) throw ApiException(_extractError(response));
+    return jsonDecode(response.body);
+  }
+
+  Future<Map<String, dynamic>> setBudget(double monthlyLimit) async {
+    final response = await http.put(
+      Uri.parse('${ApiConfig.baseUrl}/budget'),
+      headers: await _authHeaders(),
+      body: jsonEncode({'monthly_limit': monthlyLimit}),
+    );
+    if (response.statusCode == 401)
+      throw AuthException(_extractError(response));
+    if (response.statusCode != 200) throw ApiException(_extractError(response));
+    return jsonDecode(response.body);
+  }
+
+  Future<List<dynamic>> getBudgetBreakdown() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/budget/breakdown'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode == 401)
+      throw AuthException(_extractError(response));
+    if (response.statusCode != 200) throw ApiException(_extractError(response));
+    final data = jsonDecode(response.body);
+    return data['categories'];
+  }
+
+  // ---------------------------------------------------------------------
+  // PRICE COMPARE
+  // ---------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> getComparison() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/compare'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode == 401)
+      throw AuthException(_extractError(response));
+    if (response.statusCode != 200) throw ApiException(_extractError(response));
+    return jsonDecode(response.body);
+  }
+
+  Future<void> refreshComparison() async {
+    final response = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/compare/refresh'),
+          headers: await _authHeaders(),
+        )
+        .timeout(
+          const Duration(seconds: 120),
+        ); // scraping is slow -- generous timeout
+
+    if (response.statusCode == 401)
+      throw AuthException(_extractError(response));
+    if (response.statusCode != 200) throw ApiException(_extractError(response));
   }
 }

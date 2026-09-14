@@ -85,3 +85,73 @@ class ProductCatalogResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+# ==========================================
+# 5. SHOPPING LIST SCHEMAS
+# ==========================================
+class ShoppingListItemCreate(BaseModel):
+    item_name: str
+    quantity: int = 1
+    notes: Optional[str] = None
+
+class ShoppingListItemUpdate(BaseModel):
+    item_name: Optional[str] = None
+    quantity: Optional[int] = None
+    notes: Optional[str] = None
+    is_purchased: Optional[bool] = None
+
+class ShoppingListItemResponse(BaseModel):
+    id: int
+    user_id: int
+    item_name: str
+    quantity: int
+    notes: Optional[str] = None
+    is_purchased: bool
+    is_suggested: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+# ==========================================
+# 6. BUDGET SCHEMAS
+# ==========================================
+class BudgetUpdate(BaseModel):
+    monthly_limit: float = Field(..., ge=0)
+
+class BudgetResponse(BaseModel):
+    monthly_limit: float
+    current_month_spent: float
+    remaining: float
+    percent_used: float
+    alert_level: str  # "safe", "warning", "exceeded"
+
+class CategorySpending(BaseModel):
+    category: str
+    amount: float
+
+class BudgetBreakdownResponse(BaseModel):
+    period: str
+    total_spent: float
+    categories: List[CategorySpending]
+
+# ==========================================
+# 7. PRICE COMPARISON SCHEMAS
+# ==========================================
+class CompareItemResult(BaseModel):
+    item_name: str
+    matched_product: Optional[str] = None
+    price: Optional[float] = None
+    found: bool
+
+class CompareStoreResult(BaseModel):
+    store_name: str
+    total: float
+    items_found: int
+    items_missing: int
+    items: List[CompareItemResult]
+
+class CompareResponse(BaseModel):
+    stores: List[CompareStoreResult]
+    cheapest_store: Optional[str] = None
+    last_refreshed: Optional[datetime] = None

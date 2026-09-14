@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/primary_button.dart';
 import 'coming_soon_screen.dart';
+import '../utils/session_helper.dart';
 
 class ReceiptScanScreen extends StatefulWidget {
   const ReceiptScanScreen({super.key});
@@ -63,6 +64,9 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
         _isUploading = false;
         _isSaved = true;
       });
+    } on AuthException {
+      if (!mounted) return;
+      await handleSessionExpired(context);
     } catch (e) {
       setState(() {
         _errorMessage = e.toString().replaceFirst('ApiException: ', '');
