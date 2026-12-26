@@ -1,0 +1,52 @@
+# Virtual environments & local settings
+env/
+*.env
+
+# Raw datasets and heavy media/uploads
+backend/datasets/
+backend/app/uploads/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Flutter build artifacts & generated files
+app_frontend/.dart_tool/
+app_frontend/.idea/
+app_frontend/build/
+app_frontend/.packages
+app_frontend/.pub-cache/
+app_frontend/.pub/
+app_frontend/ios/Flutter/Generated.xcconfig
+app_frontend/ios/Flutter/flutter_export_environment.sh
+app_frontend/.vscode/
+app_frontend/*.iml
+app_frontend/android/app/debug
+app_frontend/android/app/profile
+app_frontend/android/app/release
+app_frontend/ios/Flutter/App.framework
+app_frontend/ios/Flutter/Flutter.framework
+app_frontend/ios/Flutter/Flutter.podspec
+
+# System junk files
+.DS_Store
+Thumbs.db
+
+bash.py
+SETUP_INSTRUCTIONS.md
+requirements.txt
+context/
+backend/test_matching.py
+backend/app/services/scrapers/
+app_frontend/lib/screens/coming_soon_screen.dart
+
+# --- Sensitive Credentials & Secrets ---
+backend/omnigrocery-firebase-adminsdk-*.json
+app_frontend/android/app/google-services.json
+app_frontend/firebase.json
+app_frontend/lib/firebase_options.dart
+
+# --- Build Outputs & Compiled Artifacts ---
+app_frontend/android/build/
+app_frontend/build/
+**/build/
